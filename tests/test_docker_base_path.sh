@@ -35,6 +35,11 @@ CONFIG
 for file in data/content/default/keep data/library/keep data/www/plugins/keep data/www/custom_img/keep; do
   echo 'persistent user data' > "/data/$file"
 done
+# The Docker self-test skips certificate generation. Prepare real certificates
+# before recording the files a normal startup must preserve.
+teddycloud --base_path /data --generate-server-certs > /tmp/base-path-certs.log 2>&1
+test -s /data/certs/server/ca-root.pem || fail 'no TB1 test CA'
+test -s /data/certs/server_tb2/ca-root.pem || fail 'no TB2 test CA'
 find /data/certs -type f -exec sha256sum '{}' + | sort > /tmp/base-path-certs.before
 echo 'old web UI' > /data/data/www/web/index.html
 if [ -d /previous-www ]; then
