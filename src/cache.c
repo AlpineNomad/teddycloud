@@ -202,6 +202,8 @@ cache_entry_t *cache_add(const char *url)
     cache_entry_t *entry = osAllocMem(sizeof(cache_entry_t));
 
     entry->hash = ((uint32_t)sha256_calc[0] << 24) | ((uint32_t)sha256_calc[1] << 16) | ((uint32_t)sha256_calc[2] << 8) | (sha256_calc[3] << 0);
+    entry->statusCode = 0;
+    entry->local_path = url[0] == '/' && url[1] != '/';
     entry->original_url = strdup(url);
     entry->file_path = custom_asprintf("%s%c%s.%s", cachePath, PATH_SEPARATOR, sha256_calc_str, extension);
     entry->cached_url = custom_asprintf("/cache/%s.%s", sha256_calc_str, extension);
@@ -240,6 +242,14 @@ bool cache_fetch_entry(cache_entry_t *entry)
         return true;
     }
 
+    entry->statusCode = 0;
+    if (entry->local_path)
+    {
+        // Old /cache/ links redirect to the original same-origin asset on a miss.
+        entry->exists = false;
+        return false;
+    }
+
     error_t err = web_download(entry->original_url, entry->file_path, &entry->statusCode);
     entry->exists = (err == NO_ERROR);
 
@@ -261,7 +271,6 @@ cache_entry_t *cache_fetch_by_url(const char *url)
         if (pos->original_url && osStrcmp(pos->original_url, url) == 0)
         {
             TRACE_DEBUG("Cache entry found for URL: %s\r\n", url);
-            cache_fetch_entry(pos);
             return pos;
         }
 

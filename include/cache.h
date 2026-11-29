@@ -24,6 +24,7 @@ struct cache_entry_s
     uint32_t hash;            /**< Uppermost 32 bits of the hash for fast searching and inserting. */
     uint32_t statusCode;      /**< Status code when fetching the file. */
     bool exists;              /**< Flag indicating if the local cached file exists. */
+    bool local_path;          /**< Same-origin path already served by TeddyCloud. */
     const char *original_url; /**< URL from which the file is to be downloaded. */
     const char *cached_url;   /**< URL generated and used when adding to index. */
     const char *file_path;    /**< Path of the local cached file. */

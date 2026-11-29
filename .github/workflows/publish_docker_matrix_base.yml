@@ -110,7 +110,6 @@ jobs:
             type=ref,event=tag
             type=match,pattern=tc_v(\d+),group=1
             type=match,pattern=tc_v(\d+.\d+),group=1
-            type=match,pattern=tc_v(\d+.\d+.\d+),group=1
             type=match,pattern=^tc_v(\d+\.\d+\.\d+(?:p\d+)?(?:-\S+)?)$,group=1,priority=950
           flavor: |
             latest=false
@@ -329,7 +328,6 @@ jobs:
             type=ref,event=tag
             type=match,pattern=tc_v(\d+),group=1
             type=match,pattern=tc_v(\d+.\d+),group=1
-            type=match,pattern=tc_v(\d+.\d+.\d+),group=1
             type=match,pattern=^tc_v(\d+\.\d+\.\d+(?:p\d+)?(?:-\S+)?)$,group=1,priority=950
           flavor: |
             latest=false

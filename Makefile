@@ -838,8 +838,15 @@ test_c:
 	$(QUIET)$(CC) -I include -I src/cyclone/common -I src/cyclone/cyclone_tcp -I cyclone/common -I cyclone/cyclone_tcp -I cyclone/cyclone_ssl -I cyclone/cyclone_crypto -D GPL_LICENSE_TERMS_ACCEPTED -ffunction-sections -Wl,--gc-sections -o $(BIN_DIR)/test_c $(TEST_C_SRC) $(SRC_DIR)/os_ext.c $(SRC_DIR)/str_ext.c $(SRC_DIR)/fs_ext.c $(SRC_DIR)/esp32_port.c $(SRC_DIR)/platform/platform_linux.c $(SRC_DIR)/cyclone/common/os_port_posix.c $(SRC_DIR)/box_cert.c $(SRC_DIR)/zip_writer.c
 	$(QUIET)$(BIN_DIR)/test_c
 
+.PHONY: test_cover_cache
+test_cover_cache: $(OBJ_DIR)/tests/test_cover_cache
+	$(QUIET)set -e; tmpdir=$$(mktemp -d); trap 'rm -rf "$$tmpdir"' EXIT; $< "$$tmpdir"
+
+$(OBJ_DIR)/tests/test_cover_cache: $(filter-out $(OBJ_DIR)/src/main.o,$(OBJECTS)) $(OBJ_DIR)/tests/test_cover_cache.o
+	$(QUIET)$(CC) $(LFLAGS) $^ -Wl,--wrap=web_download,--wrap=httpSendRedirectResponse -o $@
+
 .PHONY: test
-test: test_c test_py test_auth_pool_reuse_with_server
+test: test_c test_cover_cache test_py test_auth_pool_reuse_with_server
 
 PYTHON ?= python3
 # every test_*.py is picked up automatically; test_hardening.py is split per class, so a crash only fails its own test

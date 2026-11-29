@@ -4623,18 +4623,8 @@ error_t handleApiTonieboxJson(HttpConnection *connection, const char_t *uri, con
         char *img_src = getJsonString(tonieJson, "img_src");
         if (osStrlen(img_src) > 0 && settings_get_bool("tonie_json.cache_images"))
         {
-            cache_entry_t *cache = NULL;
-            /* try to get existing cache entry */
-            cache = cache_fetch_by_url(img_src);
-
-            /* none existing, create one */
-            if (!cache)
-            {
-                cache = cache_add(img_src);
-            }
-
-            /* if that failed as well, use external URL */
-            if (cache)
+            cache_entry_t *cache = cache_add(img_src);
+            if (cache && !cache->local_path)
             {
                 osFreeMem(img_src);
                 img_src = strdup(cache->cached_url);

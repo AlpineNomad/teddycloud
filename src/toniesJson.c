@@ -424,7 +424,7 @@ void tonies_readJson(char *source, toniesJson_item_t **retCache, size_t *retCoun
                 {
                     cache_entry_t *cache = cache_add(pic_link);
 
-                    if (cache)
+                    if (cache && !cache->local_path)
                     {
                         osFreeMem(pic_link);
                         pic_link = strdup(cache->cached_url);
