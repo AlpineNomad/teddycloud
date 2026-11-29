@@ -12,7 +12,52 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type == 'branch' || github.event_name == 'pull_request' }}
+
 jobs:
+  # runs next to the builds; if a test fails, the whole run is cancelled
+  tests:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: write # only for cancelling this run
+    steps:
+    - uses: actions/checkout@v7
+      with:
+        submodules: recursive
+
+    - name: Install dependencies
+      run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gcc protobuf-c-compiler build-essential openssl faketime python3 python3-pytest curl ffmpeg
+
+    # the tests start a server and check the web UI it serves
+    - name: Build web UI
+      run: |
+        make web
+        mkdir -p data/www/web
+        cp -r contrib/data/www/web/. data/www/web/
+
+    # generating the test certificates takes minutes, see tests/py/with_server.sh
+    - name: Cache test template
+      uses: actions/cache@v6
+      with:
+        path: bin/test-template
+        key: test-template-${{ hashFiles('src/cert.c', 'include/cert.h') }}
+
+    - name: Run all tests
+      run: |
+        make test
+        make -f Makefile -f tests/uid.mk test-uid
+        tests/py/with_server.sh 0 0 0 60 -- python3 tests/test_plugin_config_api.py
+
+    - name: Cancel the run on failed tests
+      if: failure()
+      continue-on-error: true # PRs from forks only get a read-only token
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: gh run cancel ${{ github.run_id }} --repo "$GITHUB_REPOSITORY"
+
   build-windows-amd64:
     runs-on: windows-latest
     steps:
@@ -53,7 +98,7 @@ jobs:
       appendix: ${{ steps.set_data2.outputs.appendix }}
     steps:
     - name: Install build dependencies
-      run: sudo apt-get install -y --no-install-recommends gcc protobuf-c-compiler build-essential
+      run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gcc protobuf-c-compiler build-essential
     - name: Get current datetime
       id: get-datetime
       run: echo "CURRENT_DATE=$(date +'%Y-%m-%d')" >> $GITHUB_ENV
@@ -67,7 +112,7 @@ jobs:
         echo "ASSET_APPENDIX=nightly_${{ env.CURRENT_DATE }}.${{ github.run_number }}" >> $GITHUB_ENV
         echo "IS_PRERELEASE=true" >> $GITHUB_ENV
 
-    - name: Set templates for release and delete trigger tag
+    - name: Set templates for release
       id: set-templates-release
       if: startsWith(github.ref, 'refs/tags/tc_v')
       run: |
@@ -108,7 +153,7 @@ jobs:
         release_name: TeddyCloud ${{ env.RELEASE_NAME }}
         draft: true
         prerelease: ${{ env.IS_PRERELEASE }}
-      if: github.event_name != 'pull_request'
+      if: env.TAG_NAME != ''
 
     - uses: actions/upload-artifact@v7
       with:
@@ -125,10 +170,10 @@ jobs:
         asset_path: ./install/zip/release.zip
         asset_name: teddycloud.amd64.${{ env.ASSET_APPENDIX }}.zip
         asset_content_type: application/zip
-      if: github.event_name != 'pull_request'
+      if: env.TAG_NAME != ''
     - id: set_data1
       run: echo "upload_url=${{ steps.create_release.outputs.upload_url }}" >> "$GITHUB_OUTPUT"
-      if: github.event_name != 'pull_request'
+      if: env.TAG_NAME != ''
     - id: set_data2
       run: echo "appendix=${{ env.ASSET_APPENDIX }}" >> "$GITHUB_OUTPUT"
-      if: github.event_name != 'pull_request'
+      if: env.TAG_NAME != ''
